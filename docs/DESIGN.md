@@ -14,7 +14,9 @@ flowchart TD
  C -- 是 --> D[申请 ACPI NVS 并回读数据]
  D --> E[查找并加载 Windows Boot Manager]
  E --> F[发布 OP10 快照并再次验证]
- F --> G[StartImage 启动 Windows]
+ F --> I{可选 HDMI 音频预初始化}
+ I -- 成功或安全跳过 --> G[StartImage 启动 Windows]
+ I -- 回退失败 --> X
  G --> H[Intel 驱动按 ASLS 映射 OpRegion]
 ```
 
@@ -28,7 +30,7 @@ flowchart TD
 | 0x654D5018 至 0x654D7018 | 8192 字节 OpRegion |
 | 0x654D7018 至 0x654D8000 | 末页剩余空间 |
 
-只有满足本机标识、固定 ASLS 和三页均为 EfiConventionalMemory 时，才尝试 AllocatePages(AllocateAddress, EfiACPIMemoryNVS, 3)。再次确认实际分配地址及 ASLS 后清零分配区并填入数据。申请失败不会直接覆盖目标页。验证阶段要求三页类型为 10 且每个字节一致。应用不写 PCI 配置、磁盘或永久启动变量。保留区仅对本次启动有效。某些后续失败发生在预留成功之后，建议完全关机再重试。
+只有满足本机标识、固定 ASLS 和三页均为 EfiConventionalMemory 时，才尝试 AllocatePages(AllocateAddress, EfiACPIMemoryNVS, 3)。再次确认实际分配地址及 ASLS 后清零分配区并填入数据。申请失败不会直接覆盖目标页。验证阶段要求三页类型为 10 且每个字节一致。v1.0.0 的显示初始化不写 PCI 配置、磁盘或永久启动变量。v1.1.0 在通过严格音频门禁后，会临时启用核显 PCI MSE 并在交接前还原，同时按有界时序准备音频电源井。未写磁盘或永久启动变量。保留区仅对本次启动有效。某些后续失败发生在预留成功之后，建议完全关机再重试。
 
 ## 显示配置
 
@@ -39,6 +41,10 @@ flowchart TD
 ## 交接与验证
 
 程序查找带硬盘分区节点的文件系统，加载首个可用的 Windows EFI 引导文件。自定义 ACPI 表 OP10 共 8232 字节，包含 36 字节表头、4 字节 ASLS 和 8192 字节回读副本。它用于诊断。Intel 驱动通过 ASLS 找到实际内存。验证脚本只能证明启动前的内容，无法证明运行期间内存从未发生变化。
+
+## v1.1.0：音频电源井交接
+
+Windows 在原 P2V 方案下能识别 7AD0 HDA 控制器并注册共享图形电源接口，但地址 2 的 Intel HDMI codec 请求失败。实机快照还显示原厂 5592 音频时钟缓存为零。对照 Linux i915 电源井和时钟初始化，本版本在满足精确设备/初态门禁后通过 BIOS 请求逐级准备 PW1、PW2、PW3，验证状态和 fuse 位；频率读取为零时才写标称值 0x8010，若已为该值则不写。实机通过分支为后者，说明开启相关电源井即能读到标称频率。保留 BIOS 请求至 Windows 接手。失败反序恢复，无法恢复时停止链式启动。见 [AUDIO.md](AUDIO.md) 的证据、限制与回退。
 
 ## 参考
 

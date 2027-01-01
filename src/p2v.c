@@ -17,9 +17,9 @@ typedef struct {
   U start, virt, pages, attrs;
 } Desc;
 typedef struct {
-  P before[6];
+  P before[2]; U (*mem)(P,D,B,U,U,P); U (*mw)(P,D,B,U,U,P); P moreMem[2];
   U (*read)(P, D, D, U, P);
-  P more[7];
+  U (*write)(P,D,D,U,P); P more[6];
   U (*loc)(P, U *, U *, U *, U *);
 } IO;
 typedef struct {
@@ -46,7 +46,7 @@ typedef struct {
   P pre[5];
   U (*load)(B, P, P, P, U, P *);
   U (*start)(P, U *, W **);
-  P rest[12];
+  P rest[4]; U (*stall)(U); P rest2[7];
   U (*find)(D, Guid *, P, U *, P **);
   U (*locate)(Guid *, P, P *);
 } BS;
@@ -123,6 +123,8 @@ static Guid acpi = {0xffe06bdd,
 typedef struct {
   U (*install)(P, P, U, U *);
 } Table;
+OFF(IO,mem,16); OFF(IO,mw,24); OFF(IO,write,56); OFF(BS,stall,248);
+#include "audio_init.inc"
 static B report[8232] = {'O', 'P', '1', '0', 40,  32,  0,    0,    1,    0,
                          'O', 'P', '1', '0', 'V', 'M', 'O',  'P',  'R',  'E',
                          'G', 'I', 'O', 'N', 1,   0,   0,    0,    'P',  '2',
@@ -203,7 +205,9 @@ static void boot(BS *bs, P image) {
       return;
     }
     put(L"P2V OP10 SNAPSHOT OK / 8192 VERIFIED - starting Windows\r\n");
+    if(!clock_seed(bs)){put(L"A6 rollback failed - power off VM now\r\n");return;}
     r = bs->start(child, 0, 0);
+    seed_returned();
     put(L"Windows returned ");
     hex(r, 16);
     put(L"\r\n");
@@ -297,7 +301,7 @@ U efi_main(P image, ST *st) {
   (void)image;
   con = st->out;
   BS *bs = st->bs;
-  put(L"\r\nOpRegion10 P2V / NVS + Windows Boot Manager / hex\r\n");
+  put(L"\r\nP2V Audio A6 / NVS + Windows Boot Manager / hex\r\n");
   P *list = 0;
   U n = 0;
   int found = 0;
@@ -311,8 +315,10 @@ U efi_main(P image, ST *st) {
       IO *io = 0;
       D id, sub = 0, rev = 0, a;
       if (bs->handle(list[i], &pci, (P *)&io) || !io ||
-          io->read(io, 2, 0, 1, &id) || id != 0x46928086)
+          io->read(io, 2, 0, 1, &id))
         continue;
+      if (id==0x7ad08086 && !io->read(io,2,44,1,&sub) && !io->read(io,2,8,1,&rev))retain(io,id,sub,rev);
+      if(id!=0x46928086)continue;
       found++;
       U s, b, d, f;
       put(L"8086:4692 ");
@@ -344,6 +350,7 @@ U efi_main(P image, ST *st) {
       put(L"ASLS[FC]=");
       hex(a, 8);
       put(L" size=2000\r\n");
+      if(a==0x654d5018)retain(io,id,sub,rev);
       inspect(bs, a, io, sub, rev);
     }
     if (list)

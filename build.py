@@ -48,24 +48,26 @@ run(
     "/entry:efi_main",
     "/nodefaultlib",
     "/machine:x64",
-    "/timestamp:1798786125",  # Preserve the hardware-tested PE timestamp.
+    "/timestamp:0",  # Preserve the hardware-tested A6 PE timestamp.
     "/out:BOOTX64.EFI",
     "p2v.obj",
 )
 for script in ("test_efi", "make_iso", "make_disk"):
     run(sys.executable, "../tools/" + script + ".py")
 run(sys.executable, "../tools/verify.py", "--mock")
+run(sys.executable, "../tools/verify_audio.py", "--mock")
 for kind, files in [
     ("ISO", ["OpRegion10-P2V.iso"]),
     ("VMDK", ["ESXi-P2V/OP10V.vmdk", "ESXi-P2V/OP10V-flat.vmdk"]),
 ]:
     file = out / f"OpRegion10-P2V-{kind}.zip"
     with ZipFile(file, "w", ZIP_DEFLATED) as z:
-        for f in files + ["LICENSE", "README.md", "docs/RECOVERY.md", "docs/DESIGN.md"]:
+        for f in files + ["LICENSE", "README.md", "docs/RECOVERY.md", "docs/DESIGN.md", "docs/EN.md", "docs/BUILD.md", "docs/AUDIO.md", "CHANGELOG.md"]:
             path = (out if f in files else root) / f
             z.write(path, path.name if f in files else f)
     with ZipFile(file) as z:
         assert z.testzip() is None
+run(sys.executable, "../tools/verify_media.py")
 (out / "SHA256SUMS.txt").write_text(
     "".join(
         sha256(f.read_bytes()).hexdigest() + "  " + f.name + "\n"
