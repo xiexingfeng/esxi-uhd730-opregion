@@ -50,7 +50,7 @@ ASLS 可在同一台测试虚拟机的 Linux 中用 `lspci -nn` 找到核显，�
 1. 先用正常的 Windows 安装介质完成系统安装。确认无 P2V 时也能从 VMware 控制台进入 Windows。保存备份。虚拟机关机后再分配直通核显，接好 HDMI，打开显示器。保留 VMware SVGA。
 2. **ISO 方式**：上传解压后的 ISO 到数据存储，编辑虚拟 CD/DVD，选择该 ISO 并勾选启动时连接。每次启动都需要它。
 3. **VMDK 方式**：将 `OP10V.vmdk` 和 `OP10V-flat.vmdk` 上传到同一个新目录，保留文件名。编辑虚拟机，添加现有硬盘，选择小的 `OP10V.vmdk` 描述文件。不要替换 Windows 盘，不要选择 flat 文件。每台虚拟机单独复制，断开 P2V ISO。
-4. 在虚拟机引导选项中选择下次启动进入 EFI 设置。从控制台手动选择目标光驱或新增硬盘。若固件支持从文件启动，硬盘上的路径为 `\EFI\BOOT\BOOTX64.EFI`。成功后把该介质排在 Windows Boot Manager 前面，保留原启动项作为回退。菜单因 ESXi 和虚拟硬件版本而异。
+4. 按下文[固定 EFI 启动顺序](#固定-efi-启动顺序)，让 P2V 先于 Windows Boot Manager 运行。
 5. 观察以下两条消息。成功后程序会自动启动 Windows，无需在 Windows 中运行补丁。若返回 EFI 菜单，先看[恢复指南](docs/RECOVERY.md)。
 
 ```text
@@ -59,6 +59,40 @@ P2V OP10 SNAPSHOT OK / 8192 VERIFIED - starting Windows
 ```
 
 6. 如果还没装核显驱动，请从 Intel 或设备厂商取得合适的原厂驱动并正常安装。无需 Windows 测试签名或自签名证书。重启仍要经过 P2V。不要和旧版 OpRegion9 修改驱动混用。
+
+## 固定 EFI 启动顺序
+
+**已能断开 ISO、冷启动并自动经过 P2V 的虚拟机无需重设。** P2V 每次开机都要重新准备内存，再加载系统盘的 `\EFI\Microsoft\Boot\bootmgfw.efi`。在 EFI 首页直接选设备只影响当次启动。以下操作针对单台虚拟机，不涉及 ESXi 主机的虚拟机自动启动顺序。
+
+### 1. 在 ESXi 中进入虚拟机固件
+
+1. 确认已备份。若启用了 BitLocker 或设备加密，先确认能取到恢复密钥。更改引导设置可能触发恢复提示。
+2. 正常关闭 Windows，等虚拟机显示已关机。进入 ESXi Host Client，选择 **虚拟机 → 目标虚拟机 → 编辑设置**。在“虚拟硬件”里记下新增 P2V 盘的控制器和设备号，或确认 P2V 光驱勾选了“启动时连接”。只保留一种 P2V 介质。
+3. 进入 **虚拟机选项 → 引导选项（Boot Options）**。确认固件为 EFI。若系统原来使用传统 BIOS，请先停止，直接切换可能导致系统无法启动。
+4. **v1.0.0 两种介质均使用未签名的 BOOTX64.EFI**，默认安全引导策略不会信任它。仅在接受来宾启动链保护降低的前提下，取消该虚拟机的“启用 UEFI 安全引导”。此设置需持续保持关闭。若要求保留安全引导，请勿使用此版本。无需关闭宿主机安全引导、移除虚拟 TPM 或开启 Windows 测试签名。
+5. 勾选“下次启动时强制进入固件设置”（可能显示 Force EFI Setup 或 Force BIOS Setup），保存。打开 VMware 控制台后开机。此选项只负责下次进入设置，固件仍保持 EFI。
+
+### 2. 在 VMware EFI 控制台保存顺序
+
+1. 点击控制台捕获键盘。若看到 Boot Manager，选 **Enter setup**。若已在 Boot Maintenance Manager，直接进入下一步。
+2. 选 **Configure boot options → Change boot order**。部分版本显示 Boot Options。选中启动列表后再按一次 Enter 进入排序框。
+3. 用 ↑ ↓ 选设备，按 `+` 上移、`-` 下移，以屏幕提示为准。把所选介质移到第一位，**Windows Boot Manager 放第二位**，其余磁盘和网络启动排在后面。保留原 Windows 启动项。
+
+   | 介质 | 第一项怎么认 |
+   |---|---|
+   | VMDK | 按新增 64 MiB 盘的控制器和设备号匹配 VMware Virtual 硬盘项。通常不显示 OP10V 文件名。不要按硬盘序号猜测 |
+   | ISO | 选择连接 P2V ISO 的 EFI VMware Virtual CDROM 项。保持挂载，避免日后换入其他可启动 ISO 时误启动 |
+
+4. 按 Enter 确认列表，选择 **Commit changes and exit** 保存，再选 **Exit the Boot Maintenance Manager → Reset the system**。若界面不同，按屏幕提示保存并重启。只按 Esc 退出可能丢失更改。
+5. 若无法区分同名硬盘，先在 Boot Manager 单次试启动，确认出现上文两条 P2V 消息后再固定。若只在 **Boot from a file** 中找得到 VMDK，可在该小盘查找 `\EFI\BOOT\BOOTX64.EFI`。若固件提供 **Add boot option**，可将该文件添加为 `OpRegion10 P2V`，保存后再排序。不要替换 Windows 盘上的 EFI 文件。
+
+### 3. 验证和恢复
+
+从 Windows 正常关机，再从 ESXi 开机，全程不按键。VMDK 方式应断开 ISO，ISO 方式应保持光驱连接。在 VMware 控制台确认先显示 P2V 成功消息，再进入 Windows。可运行 `python tools/verify.py` 确认本次引导的 OP10 快照。仅看到 Windows 桌面无法确认 P2V 已运行。
+
+若直接进入 Windows，重新检查介质连接与已保存的顺序。若出现安全策略拒绝，检查来宾安全引导状态。若要恢复，关机后断开 P2V 介质，将 Windows Boot Manager 调回首位并保存，按原配置恢复来宾安全引导。遇到卡死请参阅[故障恢复](docs/RECOVERY.md)。
+
+参考 [VMware 虚拟机安全引导说明](https://blogs.vmware.com/cloud-foundation/2026/10/29/vm-security-features/) · [VMware EFI 菜单图示（Workstation 示例，ESXi 菜单可能不同）](https://us.informatiweb-pro.net/virtualization/vmware/vmware-workstation-15-change-vm-bios-boot-order.html)
 
 ## 验证结果与边界
 
