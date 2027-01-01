@@ -1,8 +1,12 @@
-# OpRegion10 P2V · ESXi UHD 730 直通
+# VMware ESXi 8 核显直通 · Intel UHD 730 与 Windows 11 代码 43
 
 [English](docs/EN.md) · [实现原理](docs/DESIGN.md) · [构建与测试](docs/BUILD.md) · [故障恢复](docs/RECOVERY.md)
 
-在一台 ESXi 8 虚拟机上，Windows 能枚举直通的 UHD 730，但 Intel 显示驱动初始化失败，设备管理器报告代码 43。本项目提供一个独立的 x64 UEFI 启动程序，在 Windows 启动前为核显准备显示配置。实测使用未修改的 Intel 31.0.101.5592 驱动，实现 HDMI 1080p60 输出及 Quick Sync 硬件编解码。
+在我们的 i3-12100T 测试平台上，Windows 11 能识别通过 PCI 直通的 Intel UHD Graphics 730，但原厂驱动初始化失败，设备管理器显示 **代码 43（Code 43）**。
+
+**OpRegion10 P2V** 是一个独立的 x64 UEFI 启动程序。它在 Windows 启动前为核显提供 Intel OpRegion 和显示配置表（VBT）。通过 ISO 或 VMDK 引导后，未修改的 Intel 31.0.101.5592 驱动成功加载，HDMI 1080p60 输出和 Intel Quick Sync Video（QSV）硬件编解码均通过测试。
+
+English guide — [Intel UHD 730 iGPU passthrough on VMware ESXi 8 with Windows 11](docs/EN.md)
 
 **本版本只验证过一套硬件和内存布局。** 同为 UHD 730 也可能不兼容。不要在物理机或生产虚拟机上直接试用。先准备可恢复备份、备用控制台和磁盘加密恢复密钥。此前一次新虚拟机测试曾出现启动卡死，原因未确定。
 

@@ -1,8 +1,10 @@
-# OpRegion10 P2V for ESXi
+# Intel UHD 730 iGPU passthrough on VMware ESXi 8 with Windows 11
 
 [中文](../README.md) · [Design](DESIGN.md) · [Build](BUILD.md) · [Recovery](RECOVERY.md)
 
-An experimental standalone x64 UEFI loader for **one tested Intel UHD 730 passthrough configuration**. It supplies a synthetic 8 KiB OpRegion before launching Windows Boot Manager. The tested guest used the unmodified Intel 31.0.101.5592 driver with Windows test signing off. HDMI 1080p60, D3D11 and Quick Sync decoding and encoding were verified. Code 43 has many possible causes.
+On our Core i3-12100T test system, Windows 11 detected the Intel UHD Graphics 730 after PCI passthrough, but Device Manager reported **Code 43**. Code 43 has many possible causes.
+
+**OpRegion10 P2V** is a standalone x64 UEFI loader that supplies a synthetic 8 KiB Intel OpRegion and Video BIOS Table (VBT) before launching Windows Boot Manager. With either the ISO or VMDK boot image, the unmodified Intel 31.0.101.5592 driver loaded with Windows test signing off. We verified HDMI 1080p60, D3D11 and Intel Quick Sync Video (QSV) decoding and encoding.
 
 **Compatibility is deliberately narrow.** ESXi 8, Windows 11 x64, 16 GiB guest RAM, PCI 8086:4692, subsystem 1849:4692, revision 0C, ASLS 0x654D5018. The loader requires three free pages starting at 0x654D5000. Other boards, ports, builds and resume paths are untested. A separate VM previously hung during boot. Use a disposable VM with a backup, VMware SVGA console and recovery keys. Do not run on bare metal. The loader is unsigned and requires guest Secure Boot off. Leave host security settings alone.
 
