@@ -12,10 +12,25 @@
 
 | 介质 | 文件 | 用途 |
 |---|---|---|
-| 光盘 | [OpRegion10-P2V-ISO.zip](dist/OpRegion10-P2V-ISO.zip) | 可快速断开，方便验证 |
-| 虚拟硬盘 | [OpRegion10-P2V-VMDK.zip](dist/OpRegion10-P2V-VMDK.zip) | 附加 64 MiB 启动盘，保留虚拟光驱给其他用途 |
+| 光盘 | [OpRegion10-P2V-ISO.zip](https://github.com/xiexingfeng/esxi-uhd730-opregion/releases/download/v1.0.0/OpRegion10-P2V-ISO.zip) | 可快速断开，方便验证 |
+| 虚拟硬盘 | [OpRegion10-P2V-VMDK.zip](https://github.com/xiexingfeng/esxi-uhd730-opregion/releases/download/v1.0.0/OpRegion10-P2V-VMDK.zip) | 附加 64 MiB 启动盘，保留虚拟光驱给其他用途 |
 
-下载后用 PowerShell 运行 `Get-FileHash .\OpRegion10-P2V-*.zip`，对照 [SHA256SUMS.txt](dist/SHA256SUMS.txt)。从 GitHub 获取时请使用文件页的 Download raw file。
+下载后用 PowerShell 运行 `Get-FileHash .\OpRegion10-P2V-*.zip`，对照 [SHA256SUMS.txt](https://github.com/xiexingfeng/esxi-uhd730-opregion/blob/v1.0.0/dist/SHA256SUMS.txt)。
+
+## CPU 适用范围
+
+**目前仅在 Core i3-12100T 平台实测通过。** 下列第 12 代桌面处理器均配备 UHD 730，型号链接指向 Intel 官方规格。P2V 按直通核显的 PCI 标识和内存布局判断能否加载，CPU 型号相同也不能保证兼容。
+
+| CPU 型号 | Intel 列出的核显设备 ID | v1.0.0 验证情况 |
+|---|---|---|
+| [Core i3-12100T](https://www.intel.com/content/www/us/en/products/sku/223097/intel-core-i312100t-processor-12m-cache-up-to-4-10-ghz/specifications.html) | `0x4692` | **已实测**，仅限下表所列配置 |
+| [Core i3-12100](https://www.intel.com/content/www/us/en/products/sku/134584/intel-core-i312100-processor-12m-cache-up-to-4-30-ghz/specifications.html) | `0x4692` | 未实测，需核对下表全部条件 |
+| [Core i3-12300](https://www.intel.com/content/www/us/en/products/sku/223095/intel-core-i312300-processor-12m-cache-up-to-4-40-ghz/specifications.html) | `0x4692` | 未实测，需核对下表全部条件 |
+| [Core i3-12300T](https://www.intel.com/content/www/us/en/products/sku/223096/intel-core-i312300t-processor-12m-cache-up-to-4-20-ghz/specifications.html) | `0x4692` | 未实测，需核对下表全部条件 |
+| [Core i5-12400T](https://www.intel.com/content/www/us/en/products/sku/223094/intel-core-i512400t-processor-18m-cache-up-to-4-20-ghz/specifications.html) | `0x4692` | 未实测，需核对下表全部条件 |
+| [Core i5-12400](https://www.intel.com/content/www/us/en/products/sku/134586/intel-core-i512400-processor-18m-cache-up-to-4-40-ghz/specifications.html) | `0x4692` 或 `0x4682` | 未实测，仅 `0x4692` 可继续核对，`0x4682` 不支持 |
+
+在虚拟机的 Linux 中运行 `lspci -nn | grep -Ei 'VGA|3D|Display'`，查看 Intel 核显所在行。只有出现 `[8086:4692]` 才继续核对下表。Windows 用户可在设备管理器中打开核显的“属性 → 详细信息 → 硬件 ID”，检查是否包含 `VEN_8086&DEV_4692`。
 
 ## 先核对适用条件
 
